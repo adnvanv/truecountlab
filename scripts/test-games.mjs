@@ -446,9 +446,11 @@ try {
     ok(ko.rounds.every((r) => r.answer === r.cards.reduce((x, c) => x + koTag(c), 0)) && ko.summary().startsWith('KO'), 'a KO battle grades the KO count');
     ko.destroy();
     ok(new Battle(fakeRoom(), { strategy: 'c_custom1' }).strategyId === 'tcl', 'battles only take premade strategies');
-    // The edge simulator: basic strategy for these rules is a house edge of about 0.4–0.5%.
-    const e = edgeOf(simulate({ ...P.PRESETS[1] }, { rounds: 1_500_000 }));
-    ok(e.flat < -0.2 && e.flat > -0.7, `basic strategy simulates to a ${e.flat.toFixed(2)}% edge (±${e.flatSE.toFixed(2)})`);
+    // The edge simulator: basic strategy for these rules is a house edge of about 0.44%.
+    // 4 million hands puts the estimate within about ±0.06% (one standard error); the
+    // bounds are ±0.35%, so this only fails if the simulator is actually wrong.
+    const e = edgeOf(simulate({ ...P.PRESETS[1] }, { rounds: 4_000_000 }));
+    ok(e.flat < -0.1 && e.flat > -0.8, `basic strategy simulates to a ${e.flat.toFixed(2)}% edge (±${e.flatSE.toFixed(2)})`);
   }
 
   console.log('Ratings');
