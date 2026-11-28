@@ -56,6 +56,7 @@ export function mount(root, ctx) {
       h('a', { class: 'btn primary sm', href: '#account?mode=signup' }, 'Create account'),
       h('a', { class: 'link', href: '#account' }, 'Sign in')),
     h('header', { class: 'view-head' },
+      h('p', { class: 'eyebrow' }, 'TrueCountLab · free card counting trainer'),
       h('h1', {}, 'Learn to count cards, then prove it'),
       h('p', { class: 'sub' }, 'Practice until you’re accurate, then test yourself at the Table and online, where every result goes on your record.')),
     h('h2', { class: 'home-h' }, 'Start here'),

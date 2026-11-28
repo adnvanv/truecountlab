@@ -558,3 +558,4 @@ tr.dim td { opacity: 0.45; }
 /* Links styled as buttons never show a link underline. */
 a.btn { text-decoration: none; }
 .training-bar .strat-tag, .rules-line .strat-tag { margin: 0 0 0 0.3rem; padding: 0 0.55rem; font-size: 0.75rem; vertical-align: middle; }
+.eyebrow { margin: 0 0 0.2rem; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); font-weight: 700; }

@@ -18,11 +18,20 @@
     "@context": "https://schema.org",
     "@graph": [
       {
+        "@type": "Organization",
+        "@id": "https://truecountlab.com/#org",
+        "name": "TrueCountLab",
+        "alternateName": ["True Count Lab", "truecountlab", "truecountlab.com"],
+        "url": "https://truecountlab.com/",
+        "logo": "https://truecountlab.com/logo.png"
+      },
+      {
         "@type": "WebSite",
         "@id": "https://truecountlab.com/#website",
         "name": "TrueCountLab",
-        "alternateName": ["True Count Lab", "Truecountlab"],
-        "url": "https://truecountlab.com/"
+        "alternateName": ["True Count Lab", "truecountlab", "truecountlab.com"],
+        "url": "https://truecountlab.com/",
+        "publisher": { "@id": "https://truecountlab.com/#org" }
       },
       {
         "@type": "WebApplication",
@@ -44,6 +53,8 @@
   <meta name="apple-mobile-web-app-title" content="TrueCountLab">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="icon" href="/logo.png" type="image/png" sizes="512x512">
+  <link rel="apple-touch-icon" href="/logo.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="table.css">
@@ -58,8 +69,8 @@
   <main id="view">
     <!-- Shown until the app starts (and to search engines): the app replaces it. -->
     <section class="view">
-      <h1>Free blackjack card counting trainer</h1>
-      <p class="sub">Learn to count cards with the Hi-Lo system and practice every skill a counter needs: keeping the running count, converting to the true count, basic strategy, index plays and betting with the count. Play money only, free to start.</p>
+      <h1>TrueCountLab: free blackjack card counting trainer</h1>
+      <p class="sub">TrueCountLab (truecountlab.com) is a free card counting trainer. Learn to count cards with the Hi-Lo system and practice every skill a counter needs: keeping the running count, converting to the true count, basic strategy, index plays and betting with the count. Play money only, free to start.</p>
       <ul>
         <li><a href="/learn">Learn to count cards, step by step</a></li>
         <li><a href="/learn/how-to-count-cards">How to count cards (Hi-Lo for beginners)</a></li>
