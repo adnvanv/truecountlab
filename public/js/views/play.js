@@ -14,7 +14,6 @@ const BOARDS = [
   ['wins', 'Battle wins', (v) => String(v), (n) => `${n} rated`],
   ['battleAccuracy', 'Battle accuracy', (v) => `${v}%`, (n) => `${n} rounds`],
   ['tablePlay', 'Table plays', (v) => `${v}%`, (n) => `${n} plays`],
-  ['tableChecks', 'Count checks', (v) => `${v}%`, (n) => `${n} checks`],
 ];
 const muted = new Set(); // players you've muted, for this visit
 let tableBuyIn = 500; // the buy-in for a shared table you open (the host picks)
@@ -85,7 +84,7 @@ export function mount(root, ctx) {
       h('div', { class: 'panel ol-status' }, who, h('div', { class: `ol-online ${st === 'ready' ? 'good' : st === 'needName' ? 'bad' : 'muted'}` }, statusText)),
       h('div', { class: 'ol-cards' },
         card('battle', 'Count battle', 'Up to 8 players get the same question at the same time: running counts and hands to play at a given true count. Right and fast wins.'),
-        card('table', 'Shared table', 'Up to 5 players at one 6-deck shoe. The host picks the buy-in. Your bets, plays and count checks are graded privately, on your own strategy.')),
+        card('table', 'Shared table', 'Up to 5 players at one 6-deck shoe. The host picks the buy-in. Your bets and plays are graded privately, on your own strategy.')),
       h('form', {
         class: 'panel ol-code',
         onsubmit: (e) => { e.preventDefault(); const c = codeInput.value.trim().toUpperCase(); if (c) online.join(c); },
@@ -105,7 +104,6 @@ export function mount(root, ctx) {
       wins: 'Rated battles won.',
       battleAccuracy: `Right answers in battles, at least ${min.rounds} rounds.`,
       tablePlay: `Correct plays at shared tables, at least ${min.decisions} decisions.`,
-      tableChecks: `Correct count checks at shared tables, at least ${min.checks} checks.`,
     }[id];
     const y = boards.you;
     return h('div', { class: 'panel ol-boards' },

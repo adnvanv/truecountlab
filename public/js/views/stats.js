@@ -76,7 +76,7 @@ function detail(id, s, G) {
   if (id === 'training') {
     return [numbers([
       ['Hands', T.hands], ['Decisions', pct(T.correct, T.decisions)], ['Deviations', pct(T.devsCorrect, T.devs)],
-      ['Count checks', pct(T.checksCorrect, T.checks)], ['Bets on ramp', pct(T.betsCorrect, T.bets)],
+      ['Bets on ramp', pct(T.betsCorrect, T.bets)],
     ]), h('h3', {}, 'Most-missed hands'), errorBars(Object.fromEntries(Object.entries(T.misses).sort((a, b) => b[1] - a[1]).slice(0, 10))),
     h('p', { class: 'muted' }, 'Training-table play is kept separate from the real table and doesn’t count toward the ready-to-play checklist.')];
   }
@@ -84,14 +84,13 @@ function detail(id, s, G) {
   return [
     numbers([
       ['Hands', T.hands], ['Decisions', pct(T.correct, T.decisions)], ['Deviations', pct(T.devsCorrect, T.devs)],
-      ['Count checks', pct(T.checksCorrect, T.checks)], ['Bets on ramp', pct(T.betsCorrect, T.bets)], ['Count reveals', T.peeks],
+      ['Bets on ramp', pct(T.betsCorrect, T.bets)], ['Count reveals', T.peeks],
     ]),
     h('h3', {}, 'Most-missed hands'),
     errorBars(Object.fromEntries(Object.entries(T.misses).sort((a, b) => b[1] - a[1]).slice(0, 10))),
     h('div', { class: 'charts two' },
       h('div', {}, h('h3', {}, 'Accuracy by session'), lineChart([
         { name: 'Play', color: '#6ad99a', points: sims.filter((x) => x.decisionAcc != null).map((x) => ({ x: x.end, y: x.decisionAcc })) },
-        { name: 'Count checks', color: '#84c8ff', points: sims.filter((x) => x.countAcc != null).map((x) => ({ x: x.end, y: x.countAcc })) },
         { name: 'Bets', color: '#e3bc5f', points: sims.filter((x) => x.betAcc != null).map((x) => ({ x: x.end, y: x.betAcc })) },
       ], { yFmt: (v) => `${v}%`, yMin: 0, yMax: 100, height: 140 })),
       h('div', {}, h('h3', {}, 'Session results'), lineChart([{ name: 'Net', color: '#e3bc5f', points: sims.map((x) => ({ x: x.end, y: x.cashOut - x.buyIn })) }], { yFmt: (v) => money(v), zero: true, height: 140 }))),

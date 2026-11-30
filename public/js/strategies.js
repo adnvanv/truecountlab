@@ -40,7 +40,7 @@ export const PRESETS = [
   { ...DEFAULT_STRATEGY, edge: EDGES.tcl },
   {
     id: 'basic', name: 'Basic strategy only', preset: true, count: COUNTS.hilo, chart, devs: [], ramp: [], edge: EDGES.basic,
-    desc: 'The chart and nothing else: no index plays, the same bet every hand. Where every new player should start. You still keep the Hi-Lo count for the count checks.',
+    desc: 'The chart and nothing else: no index plays, the same bet every hand. Where every new player should start.',
   },
   {
     id: 'i18', name: 'Hi-Lo Illustrious 18', preset: true, count: COUNTS.hilo, chart, devs: devsFrom(PUBLISHED_I18, [...I18, ...FAB4]), ramp: RAMPS.hilo, edge: EDGES.i18,

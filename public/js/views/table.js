@@ -1,7 +1,7 @@
 // Full table simulation with sessions (buy-in, stop-loss at the buy-in), and the training
 // table: the same game with practice chips and a cheat panel. Both grade against the
 // player's strategy: its count, index plays, insurance and bet ramp.
-import { h, cardEl, sleep, signed, trayEl, money, numberField, typingInField, pct, shoePopup, SHOE_POPUP_MS, strategyTag } from '../ui.js';
+import { h, cardEl, sleep, signed, trayEl, money, typingInField, pct, shoePopup, SHOE_POPUP_MS, strategyTag } from '../ui.js';
 import { RULES, Shoe, rankKey, decksEstimate } from '../cards.js';
 import { sfx, configure, shuffleShoe } from '../sfx.js';
 import { tally } from '../tally.js';
@@ -29,7 +29,7 @@ export function mount(root, ctx, { training = false } = {}) {
   const shoe = new Shoe();
   let rc = RC0;
   let bet = MIN;
-  let phase = 'bet'; // bet | dealing | insurance | play | dealer | check
+  let phase = 'bet'; // bet | dealing | insurance | play | dealer
   let busy = false;
   let dealer = [];
   let others = [];
@@ -81,8 +81,8 @@ export function mount(root, ctx, { training = false } = {}) {
   const takeAnim = (c) => { if (c.anim) { c.anim = false; return true; } return false; };
 
   function count(key, ok) {
-    // key: decisions | devs | checks | bets — mirrored in lifetime stats and the session
-    const pairs = { decisions: 'correct', devs: 'devsCorrect', checks: 'checksCorrect', bets: 'betsCorrect' };
+    // key: decisions | devs | bets — mirrored in lifetime stats and the session
+    const pairs = { decisions: 'correct', devs: 'devsCorrect', bets: 'betsCorrect' };
     if (key !== 'devs') tally('play'); // devs are a subset of decisions
     for (const o of [T, sess()]) {
       if (!o) continue;
@@ -90,7 +90,6 @@ export function mount(root, ctx, { training = false } = {}) {
       if (ok) o[pairs[key]] = (o[pairs[key]] || 0) + 1;
     }
     if (key === 'decisions') scoreFor('plays', ok);
-    if (key === 'checks') scoreFor('counts', ok);
   }
 
   function setBet(v) {
@@ -280,7 +279,6 @@ export function mount(root, ctx, { training = false } = {}) {
   }
 
   function renderControls() {
-    if (phase === 'check') return;
     if (phase === 'bet' && !sess()) {
       const can = G.bankroll >= BUY_IN;
       controls.replaceChildren(h('div', { class: 'session-start' },
@@ -343,7 +341,7 @@ export function mount(root, ctx, { training = false } = {}) {
   function startSession() {
     if (sess() || G.bankroll < BUY_IN) return;
     G.bankroll -= BUY_IN;
-    G.session = { start: Date.now(), strategy: strat.id, buyIn: BUY_IN, stack: BUY_IN, activeMs: 0, hands: 0, decisions: 0, correct: 0, devs: 0, devsCorrect: 0, checks: 0, checksCorrect: 0, bets: 0, betsCorrect: 0, peeks: 0 };
+    G.session = { start: Date.now(), strategy: strat.id, buyIn: BUY_IN, stack: BUY_IN, activeMs: 0, hands: 0, decisions: 0, correct: 0, devs: 0, devsCorrect: 0, bets: 0, betsCorrect: 0, peeks: 0 };
     lastActivity = Date.now();
     notes = [];
     note(`Session started: ${money(BUY_IN)} buy-in. Stop-loss at ${money(BUY_IN)} down.`, 'info');
@@ -360,7 +358,6 @@ export function mount(root, ctx, { training = false } = {}) {
     G.sessions.push({
       id: `${s.start}`, kind: 'sim', t: s.start, end: Date.now(), buyIn: s.buyIn, cashOut: s.stack,
       hours: Math.round((s.activeMs / 3.6e6) * 100) / 100, hands: s.hands,
-      countAcc: s.checks ? Math.round((100 * s.checksCorrect) / s.checks) : null,
       decisionAcc: s.decisions ? Math.round((100 * s.correct) / s.decisions) : null,
       betAcc: s.bets ? Math.round((100 * s.betsCorrect) / s.bets) : null,
       peeks: s.peeks, notes: reason, strategy: s.strategy || strat.id,
@@ -566,12 +563,6 @@ export function mount(root, ctx, { training = false } = {}) {
     render();
     ctx.save();
 
-    // Training asks for the running count now and then; the true count shows up in the bet anyway.
-    const due = training
-      ? S.countCheck !== 'off' && Math.random() < 0.3
-      : S.countCheck === 'every' || (S.countCheck === 'random' && Math.random() < 0.3) || (S.countCheck === 'shoe' && shoe.pastCut);
-    if (due) await countCheck();
-    if (!alive) return;
     if (shoe.pastCut) {
       shoe.shuffle();
       rc = RC0;
@@ -630,42 +621,6 @@ export function mount(root, ctx, { training = false } = {}) {
     if (!ok) T.misses.Insurance = (T.misses.Insurance || 0) + 1;
   }
 
-  function countCheck() {
-    return new Promise((/** @type {(v?: unknown) => void} */ resolve) => {
-      phase = 'check';
-      const rcF = numberField('Running count');
-      const tcF = training || running ? null : numberField('True count');
-      const result = h('div', { class: 'check-result' });
-      const btn = h('button', { class: 'btn primary', type: 'submit' }, 'Check');
-      let answered = false;
-      const form = h('form', {
-        class: 'check',
-        onsubmit: (e) => {
-          e.preventDefault();
-          if (answered) { resolve(); return; }
-          answered = true;
-          const rcOk = rcF.value === rc;
-          const cands = indexCandidates(rc, shoe.remaining, strat);
-          const tcOk = !tcF || cands.includes(tcF.value);
-          count('checks', rcOk && tcOk);
-          if (rcOk && tcOk) sfx.right(); else sfx.wrong();
-          const est = decksEstimate(shoe.remaining);
-          result.replaceChildren(
-            h('div', { class: rcOk ? 'good' : 'bad' }, `${rcOk ? '✓' : '✗'} Running count ${signed(rc)}${rcOk ? '' : ` (you said ${rcF.value == null ? '—' : signed(rcF.value)})`}`),
-            ...(tcF ? [h('div', { class: tcOk ? 'good' : 'bad' }, `${tcOk ? '✓' : '✗'} True count ${signed(cands[0])} = ${signed(rc)} ÷ ${est} decks, rounded down`)] : []));
-          btn.textContent = 'Continue';
-          btn.focus();
-          ctx.save();
-        },
-      },
-      h('div', { class: 'check-title' }, 'Count check'),
-      h('div', { class: 'check-fields' }, rcF.el, tcF?.el, btn),
-      result);
-      controls.replaceChildren(form);
-      rcF.input.focus();
-    });
-  }
-
   // ---- misc --------------------------------------------------------------
   function toggleReveal() {
     reveal = !reveal;
@@ -690,7 +645,7 @@ export function mount(root, ctx, { training = false } = {}) {
   function onKey(e) {
     if (typingInField(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
-    if (k === 'c' && phase !== 'check') { toggleReveal(); return; }
+    if (k === 'c') { toggleReveal(); return; }
     if (k === 'x' && training) { toggleCheat(); return; }
     if (phase === 'bet' && !sess()) {
       if (k === 'enter' || k === ' ') { e.preventDefault(); startSession(); }
@@ -725,6 +680,5 @@ export function mount(root, ctx, { training = false } = {}) {
 export const tableSummary = (T) => ({
   decisions: pct(T.correct, T.decisions),
   devs: pct(T.devsCorrect, T.devs),
-  checks: pct(T.checksCorrect, T.checks),
   bets: pct(T.betsCorrect, T.bets),
 });

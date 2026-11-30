@@ -1,6 +1,6 @@
 // Rules tests for the online games, run in-process with stacked shoes and a fast clock:
 // shared-table payouts (blackjack, insurance, doubles, splits, split aces, busts, S17),
-// timers (bets, turns, insurance, count checks), seats, count keeping; count battle
+// timers (bets, turns, insurance), seats, count keeping; count battle
 // scoring, round generation and disconnects; battle ratings.
 // Usage: node scripts/test-games.mjs
 import { createRequire } from 'node:module';
@@ -302,26 +302,22 @@ try {
     t.destroy();
   }
   {
-    // Count check: answering scores, missing it counts as wrong.
+    // No count checks: play a dozen hands and the table never stops to ask for the count.
     const room = fakeRoom();
     const t = new Table(room);
-    const a = room.add('p1'); const b = room.add('p2');
-    stack(t, ['10', '10', '9', '7', '7', '8']);
-    t.sinceCheck = 99;
-    t.sit(a, 0); t.sit(b, 1);
-    let answered = false;
-    while (!t.seats[0]?.check || t.seats[0].check.pending !== false || !t.seats[1]?.check || t.seats[1].check.pending !== false) {
-      for (const m of [a, b]) {
-        const y = t.view(m.id).you;
-        if (!y) continue;
-        if (y.bet) t.action(m, { a: 'bet', amount: 25 });
-        if (y.moves) t.action(m, { a: 'act', move: 'S' });
-        if (m === a && y.check?.pending && !answered) { answered = true; t.action(m, { a: 'check', rc: t.rc, tc: C.tcFromCards(t.rc, t.shoe.remaining) }); }
-      }
+    const a = room.add('p1');
+    t.sit(a, 0);
+    const phases = new Set();
+    while (t.rounds < 12) {
+      const v = t.view(a.id);
+      phases.add(v.phase);
+      if (v.you?.bet) t.action(a, { a: 'bet', amount: 25 });
+      if (v.you?.insurance) t.action(a, { a: 'insurance', take: false });
+      if (v.you?.moves) t.action(a, { a: 'act', move: 'S' });
       await sleep(1);
     }
-    ok(t.seats[0].check.rcOk && t.seats[0].stats.checksCorrect === 1, 'a right count check is graded right');
-    ok(t.seats[1].check.missed && t.seats[1].stats.checks === 1 && !t.seats[1].stats.checksCorrect, 'a missed count check counts as wrong');
+    const notes = t.seats[0].notes.map((n) => n.text).join(' ');
+    ok(!phases.has('check') && !/count check/i.test(notes) && t.action(a, { a: 'check', rc: 0, tc: 0 }) === null, 'no count checks at the table, ever');
     t.destroy();
   }
   {

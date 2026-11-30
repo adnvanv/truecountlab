@@ -15,7 +15,7 @@ A blackjack card-counting trainer with real-time multiplayer, live at **[truecou
 
 ## Highlights
 - **Real-time multiplayer on a hand-written WebSocket server** (RFC 6455 framing, fragmentation, ping/pong, close codes) on Node's built-in `http`, with no dependencies. Shared tables seat 5 players at one shoe; count battles race up to 8.
-- **The server is authoritative.** It deals, keeps the clock, and grades bets, plays, insurance and count checks with the same strategy code the browser uses. No card is sent before it's on screen, and moves are only accepted while the table is waiting for one.
+- **The server is authoritative.** It deals, keeps the clock, and grades bets, plays and insurance with the same strategy code the browser uses. No card is sent before it's on screen, and moves are only accepted while the table is waiting for one.
 - **Measured capacity:** one Node process on a 4-core home server ran **1,500 concurrent tables (7,500 players) at a p95 move round trip of 63 ms** with zero errors ([load test](#load-test)).
 - **Accounts:** email/password (scrypt), Google and Discord OAuth (PKCE, no auto-merge), revisioned progress sync with conflict merging, Elo ratings, leaderboards.
 - **Type-checked JavaScript, no build step:** JSDoc types checked by TypeScript 7 (`tsc --checkJs`). The server and the shared game logic pass strict mode.
@@ -47,7 +47,7 @@ flowchart LR
 - **State updates are coalesced:** many changes in one tick send one update per player, with each player's private view (their grading, their available moves) built on the server.
 
 ## Load test
-`loadtest/` is a Go program in which each simulated player is a goroutine with its own WebSocket connection. Players sit at real tables (5 a table) and play hands: they bet, hit or stand, decline insurance and answer count checks. It times every action from send to the server's next state update, raises the table count in stages, and reads the server's CPU, memory and event-loop delay from `/metrics`.
+`loadtest/` is a Go program in which each simulated player is a goroutine with its own WebSocket connection. Players sit at real tables (5 a table) and play hands: they bet, hit or stand, and decline insurance. It times every action from send to the server's next state update, raises the table count in stages, and reads the server's CPU, memory and event-loop delay from `/metrics`.
 
 Results on the production machine (Intel 4-core, 16 GB, Node 22, server and load generator on the same box), from [`docs/loadtest-results.json`](docs/loadtest-results.json):
 
@@ -81,7 +81,7 @@ Run it against a test server started with raised limits (`LIVE_MAX_PER_IP`, `LIV
 - **Countdown:** flash cards from a fresh deck, then enter the running count. The goal is deck pace (≤ 0.58 s a card).
 - **Basic Strategy:** random hands with instant feedback and a mistake heatmap.
 - **Deviations:** hands at a given true count, weighted toward the deviations you miss, plus a threshold drill.
-- **Table:** full shoes with simulated players. Your play, deviations and bets are graded, with random count checks. **Training** is the same table with a cheat panel and practice chips; it asks for the running count only (the bet already tests the true count).
+- **Table:** full shoes with simulated players. Your play, deviations and bets are graded; nothing stops the game to ask for the count (the bets show whether you kept it). **Training** is the same table with a cheat panel and practice chips.
 - **Practice shows this session only.** Training and the drills show accuracy since you opened them; all-time numbers are on Stats (signed in).
 - **Sessions, Stats, Bankroll Calc:** logged results, accuracy over time, and EV / SD / risk of ruin from a simulated true-count distribution.
 - **Home:** a four-step start-here path (guides, basic strategy, the count, the Training Table) with the next step highlighted, then practice modes and the scored ones ("Test yourself": the Table and Online) in separate sections, and a ready-for-a-casino checklist that unlocks when all three gates hold at once: deck-pace countdowns, 98% basic strategy and 95% deviations.
@@ -90,9 +90,9 @@ Run it against a test server started with raised limits (`LIVE_MAX_PER_IP`, `LIV
 
 **Online** (`#play`)
 - **Count battles:** running-count and play-the-hand rounds. Everyone gets the same question at the same moment, and a right answer scores 100 plus up to 100 for speed.
-- **Shared tables:** 5 seats, $500 in table chips, private grading. Letting a timer run out is graded as what happens (stand, no insurance, a missed check), and missing the bet timer gives up your seat.
+- **Shared tables:** 5 seats, $500 in table chips, private grading. Letting a timer run out is graded as what happens (stand, no insurance), and missing the bet timer gives up your seat.
 - **Rooms:** quick play, private rooms by code or invite link, host controls, and room chat (masked, rate-limited, never saved).
-- **Leaderboards** for signed-in players: battle Elo, wins (outright first only), battle accuracy, and table play and count-check accuracy.
+- **Leaderboards** for signed-in players: battle Elo, wins (outright first only), battle accuracy, and table play accuracy.
 
 ## Strategies
 Every mode grades against the player's strategy: its chart, count, index plays, insurance and bet ramp. Guests use the default; accounts can pick a premade one or build their own.
@@ -100,7 +100,7 @@ Every mode grades against the player's strategy: its chart, count, index plays, 
 | Strategy | Count | Index plays | Edge, flat bets | Edge, with its ramp |
 |---|---|---|---|---|
 | TrueCountLab (default) | Hi-Lo | the 22 above, $25–$75 ramp | −0.34% | +0.04% |
-| Basic strategy only | Hi-Lo (for count checks) | none, flat bets | −0.44% | — |
+| Basic strategy only | Hi-Lo (not needed to play) | none, flat bets | −0.44% | — |
 | Hi-Lo Illustrious 18 | Hi-Lo | Illustrious 18 + Fab 4 (as published) | −0.32% | +0.54% |
 | KO | KO, unbalanced (IRC −20) | computed, running count | −0.36% | +0.43% |
 | Hi-Opt II | Hi-Opt II | computed | −0.32% | +0.60% |

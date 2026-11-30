@@ -464,7 +464,7 @@ function onMessage(c, text) {
       return 'unknown';
   }
 }
-const GAME_MOVES = new Set(['start', 'settings', 'answer', 'sit', 'stand', 'bet', 'sitout', 'insurance', 'act', 'check']);
+const GAME_MOVES = new Set(['start', 'settings', 'answer', 'sit', 'stand', 'bet', 'sitout', 'insurance', 'act']);
 
 // Numbers for the lobby page over plain HTTP.
 function stats() {

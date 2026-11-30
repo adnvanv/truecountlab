@@ -236,7 +236,7 @@ func serverNumbers(before, after map[string]float64, secs float64) map[string]fl
 
 func report(s stage) {
 	fmt.Printf("  round trip (ms)   count      p50      p95      p99      max\n")
-	kinds := []string{"move", "bet", "insurance", "check", "all"}
+	kinds := []string{"move", "bet", "insurance", "all"}
 	for _, k := range kinds {
 		l, ok := s.Latency[k]
 		if !ok || l.Count == 0 {

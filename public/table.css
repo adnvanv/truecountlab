@@ -289,8 +289,6 @@
   .table-view .ins-btns { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
   .table-view .ins-btns .btn { min-height: 56px; }
   .table-view .session-start { padding: 0.8rem; font-size: 0.88rem; }
-  .table-view .check { padding: 0.7rem; gap: 0.5rem; }
-  .table-view .check-fields .numfield input.num { width: 5.5em; }
 }
 @media (max-width: 380px) {
   .chip-btn { width: 48px; height: 48px; }

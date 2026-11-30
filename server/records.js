@@ -26,7 +26,6 @@ const K = 32;
 const MIN_RATED = 3; // rated battles before a player shows on the rating board
 const MIN_ROUNDS = 30;
 const MIN_DECISIONS = 100;
-const MIN_CHECKS = 10;
 
 const ensureBattle = db.prepare(`INSERT INTO battle_stats (user_id, rating, updated_at) VALUES (?, ${START_RATING}, ?)
                                  ON CONFLICT(user_id) DO NOTHING`);
@@ -107,10 +106,7 @@ function leaderboards() {
     tablePlay: q(`SELECT u.display_name AS name, round(100.0 * t.correct / t.decisions, 1) AS value, t.decisions AS games
                   FROM table_stats t JOIN users u ON u.id = t.user_id
                   WHERE t.decisions >= ? ORDER BY 1.0 * t.correct / t.decisions DESC, t.decisions DESC LIMIT 25`, MIN_DECISIONS),
-    tableChecks: q(`SELECT u.display_name AS name, round(100.0 * t.checks_correct / t.checks, 1) AS value, t.checks AS games
-                    FROM table_stats t JOIN users u ON u.id = t.user_id
-                    WHERE t.checks >= ? ORDER BY 1.0 * t.checks_correct / t.checks DESC, t.checks DESC LIMIT 25`, MIN_CHECKS),
-    minimums: { rated: MIN_RATED, rounds: MIN_ROUNDS, decisions: MIN_DECISIONS, checks: MIN_CHECKS },
+    minimums: { rated: MIN_RATED, rounds: MIN_ROUNDS, decisions: MIN_DECISIONS },
   };
 }
 
@@ -129,7 +125,7 @@ function mine(userId) {
 // Plain site-wide totals: no user, IP or time of day is stored with them.
 const COUNTERS = /** @type {const} */ ([
   'hands_dealt', // player hands dealt at shared tables
-  'plays_graded', // bets, plays, insurance and count checks graded at shared tables
+  'plays_graded', // bets, plays and insurance graded at shared tables
   'battles_played',
   'battle_answers', // answers graded in count battles
   'rooms_opened',

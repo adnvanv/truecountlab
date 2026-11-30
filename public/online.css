@@ -163,7 +163,6 @@ body[data-view="online-table"] .online { max-width: none; }
 .st-timer { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; color: var(--muted); }
 .st-timebar { display: inline-block; width: 90px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
 .st-timebar i { display: block; height: 100%; width: 100%; background: var(--gold); transition: width 0.2s linear; }
-.online-table .check-title { display: flex; align-items: center; gap: 0.6rem; }
 @media (max-width: 640px) {
   .st-event { font-size: 0.75rem; margin-bottom: 0.15rem; }
   .online-table .st-prompt { font-size: 0.85rem; }

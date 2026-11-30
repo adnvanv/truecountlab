@@ -188,7 +188,6 @@ try {
     if (y.bet) p.send({ t: 'game', a: 'bet', amount: 25 });
     if (y.insurance) p.send({ t: 'game', a: 'insurance', take: false });
     if (y.moves) p.send({ t: 'game', a: 'act', move: 'S' });
-    if (y.check?.pending) p.send({ t: 'game', a: 'check', rc: 0, tc: 0 });
   });
   auto(alice);
   alice.send({ t: 'game', a: 'sit', seat: 0 });
@@ -217,8 +216,7 @@ try {
   const r0 = alice.msgs.length;
   await until(() => alice.msgs.slice(r0).filter((m) => m.t === 'room' && m.room.game.phase === 'settle').length > 5, 40000, 'more rounds');
   ok(true, 'rounds keep going');
-  await until(() => alice.room.game.you.notes.some((n) => /Count check/.test(n.text)), 60000, 'count check');
-  ok(true, 'count checks come up and get graded');
+  ok(!alice.msgs.some((m) => m.t === 'room' && m.room.game?.phase === 'check'), 'no count checks interrupt the table');
   const lb2 = /** @type {any} */ (await (await fetch(`${BASE}/api/leaderboards`)).json());
   ok(lb2.tablePlay.length === 0, 'guests stay off the table leaderboards');
   gina.send({ t: 'leave' });

@@ -1,6 +1,6 @@
 // Shared blackjack table: up to five players at one 6-deck shoe, same rules as the solo
 // table (S17, DAS, 3:2, no surrender, 75% penetration). The server deals, keeps the
-// count and grades every bet, play and count check, privately for each player.
+// count and grades every bet and play, privately for each player.
 'use strict';
 
 /** @typedef {import('../types').GameLibs} GameLibs */
@@ -12,7 +12,7 @@
 /** @typedef {import('../types').Options} Options */
 /** @typedef {import('../types').TableCounters} TableCounters */
 /** @typedef {import('../types').Game} Game */
-/** @typedef {'idle' | 'betting' | 'shuffle' | 'dealing' | 'insurance' | 'play' | 'dealer' | 'settle' | 'check'} Phase */
+/** @typedef {'idle' | 'betting' | 'shuffle' | 'dealing' | 'insurance' | 'play' | 'dealer' | 'settle'} Phase */
 /** @typedef {'H' | 'S' | 'D' | 'P'} Move */
 /**
  * @typedef {object} Hand
@@ -25,20 +25,11 @@
  */
 /** @typedef {{ text: string, kind: string, cat: string }} Note one line of a player's private hand log */
 /**
- * @typedef {object} Check
- * @property {boolean} pending
- * @property {boolean} [missed]
- * @property {boolean} [running] the player's count has no true count (only the running count is asked)
- * @property {number} [rc] @property {number | null} [tc] @property {boolean} [rcOk] @property {boolean} [tcOk]
- * @property {{ rc: number, tc: number | null, est: number }} [answer]
- */
-/**
  * A player in a seat.
  * @typedef {object} Seat
  * @property {string} id @property {string} name @property {boolean} guest @property {number | null} userId
  * @property {import('../types').Strat} strat the strategy this seat is graded on
  * @property {number[]} [betIdx] counts a careful player at this seat could reach while betting
- * @property {{ rc: number, tcs: number[], est: number, running: boolean }} [checkAnswer] the current count check's answer
  * @property {number} stack table chips
  * @property {number} buyIns
  * @property {number | null} bet this hand's bet (null: not placed yet, 0: sitting out)
@@ -50,7 +41,6 @@
  * @property {Note[]} notes
  * @property {TableCounters} stats this visit's grading
  * @property {TableCounters} pending grading not yet saved to the account
- * @property {Check | null} check
  * @property {boolean} leaving stands up once the hand is over
  * @property {boolean} late sat down with the bet timer already running
  * @property {Move | null} [choice] the move just sent
@@ -67,7 +57,7 @@ module.exports = ({ cards: C, strategy: S, strategies: P }, records) => {
   const MAX_BET = 200;
   const BUY_INS = [100, 250, 500, 1000, 2500, 5000]; // what a host can pick when opening a table
   const RANK_KEYS = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'A'];
-  const T = { bet: 15000, insurance: 10000, turn: 20000, away: 4000, check: 20000, card: 550, settle: 4000, shuffle: 2000, between: 900 };
+  const T = { bet: 15000, insurance: 10000, turn: 20000, away: 4000, card: 550, settle: 4000, shuffle: 2000, between: 900 };
   const MAX_MISSED = 3; // rounds a dropped connection can miss before its seat is given up
   /** @type {Move[]} */
   const ACTS = ['H', 'S', 'D', 'P'];
@@ -113,7 +103,6 @@ module.exports = ({ cards: C, strategy: S, strategies: P }, records) => {
       /** @type {string[]} public table events, latest last */
       this.events = [];
       this.rounds = 0;
-      this.sinceCheck = 0;
       this.dead = false;
       /** @type {{ done: () => boolean, finish: () => void } | null} */
       this.waiter = null;
@@ -147,17 +136,17 @@ module.exports = ({ cards: C, strategy: S, strategies: P }, records) => {
     seatOf(id) { return this.seats.findIndex((s) => s && s.id === id); }
     /** @param {string} text */
     event(text) { this.events.push(text); if (this.events.length > 6) this.events.shift(); }
-    // kind: good | bad | warn | info | won | lost | even; cat: play | bet | check | round | info (styles the hand log).
+    // kind: good | bad | warn | info | won | lost | even; cat: play | bet | round | info (styles the hand log).
     /** @param {Seat} seat @param {string} text @param {string} kind @param {string} [cat] */
     note(seat, text, kind, cat = 'info') { seat.notes.push({ text, kind, cat }); if (seat.notes.length > 8) seat.notes.shift(); }
     /** @param {Seat} seat */
     connected(seat) { return Boolean(this.room.members.get(seat.id)?.connected); }
     live() { return this.seats.filter((s) => s && s.hands.length); }
 
-    /** Count one graded decision. @param {Seat} seat @param {'decisions' | 'bets' | 'checks'} key @param {boolean} ok */
+    /** Count one graded decision. @param {Seat} seat @param {'decisions' | 'bets'} key @param {boolean} ok */
     stat(seat, key, ok) {
-      /** @type {Record<'decisions' | 'bets' | 'checks', 'correct' | 'betsCorrect' | 'checksCorrect'>} */
-      const pairs = { decisions: 'correct', bets: 'betsCorrect', checks: 'checksCorrect' };
+      /** @type {Record<'decisions' | 'bets', 'correct' | 'betsCorrect'>} */
+      const pairs = { decisions: 'correct', bets: 'betsCorrect' };
       records.bump('plays_graded');
       for (const o of [seat.stats, seat.pending]) {
         o[key] = (o[key] || 0) + 1;
@@ -216,7 +205,7 @@ module.exports = ({ cards: C, strategy: S, strategies: P }, records) => {
       this.seats[i] = {
         id: m.id, name: m.name, guest: m.guest, userId: m.userId, strat,
         stack: this.buyIn, buyIns: 1, bet: null, out: false, missed: 0, hands: [], insurance: null,
-        net: null, notes: [], stats: {}, pending: {}, check: null, leaving: false,
+        net: null, notes: [], stats: {}, pending: {}, leaving: false,
         late: this.phase === 'betting', // sat down with the bet timer already running
       };
       this.note(this.seats[i], `Sat down with ${money(this.buyIn)} in table chips, playing ${strat.name}. Bet ${money(MIN)}–${money(MAX_BET)}; your ramp: ${S.rampText(strat)}.`, 'info');
@@ -229,7 +218,7 @@ module.exports = ({ cards: C, strategy: S, strategies: P }, records) => {
     standUp(i, why) {
       const s = this.seats[i];
       if (!s) return;
-      if (s.hands.length && !['idle', 'betting', 'settle', 'check'].includes(this.phase)) { s.leaving = true; return; }
+      if (s.hands.length && !['idle', 'betting', 'settle'].includes(this.phase)) { s.leaving = true; return; }
       this.flushStats(s);
       this.seats[i] = null;
       if (why) this.room.system(why);
@@ -288,7 +277,7 @@ module.exports = ({ cards: C, strategy: S, strategies: P }, records) => {
     async betting() {
       for (const s of this.seats) {
         if (!s) continue;
-        s.bet = null; s.out = false; s.hands = []; s.insurance = null; s.net = null; s.check = null; s.late = false;
+        s.bet = null; s.out = false; s.hands = []; s.insurance = null; s.net = null; s.late = false;
         // A strategy switched mid-shoe applies from the next bet.
         const m = this.room.members.get(s.id);
         if (m) s.strat = this.stratOf(m);
@@ -514,35 +503,6 @@ module.exports = ({ cards: C, strategy: S, strategies: P }, records) => {
 
     /** @param {Seat[]} players */
     async afterRound(players) {
-      this.sinceCheck++;
-      const due = this.sinceCheck >= 7 || (this.sinceCheck >= 3 && C.chance(0.3));
-      const checkers = players.filter((s) => this.seats.includes(s) && !s.leaving && this.connected(s));
-      if (due && checkers.length) {
-        this.sinceCheck = 0;
-        const est = C.decksEstimate(this.shoe.remaining);
-        for (const s of checkers) {
-          const running = s.strat.count.kind === 'running';
-          s.checkAnswer = { rc: this.rcOf(s), tcs: running ? [] : this.idxOf(s), est, running };
-          s.check = { pending: true, running };
-        }
-        this.phase = 'check';
-        this.turn = null;
-        this.room.changed();
-        await this.wait(T.check, () => checkers.every((s) => !s.check?.pending || !this.seats.includes(s) || !this.connected(s)));
-        for (const s of checkers) {
-          if (!s.check?.pending) continue;
-          const A = /** @type {NonNullable<Seat['checkAnswer']>} */ (s.checkAnswer);
-          // No answer in time counts as a miss (so skipping a check can't protect your score).
-          const here = this.seats.includes(s) && this.connected(s);
-          if (here) {
-            this.stat(s, 'checks', false);
-            this.note(s, `✗ Count check: time ran out. Running ${signed(A.rc)}${A.running ? '' : `, true ${signed(A.tcs[0])} (${signed(A.rc)} ÷ ${A.est} decks)`}.`, 'bad', 'check');
-          }
-          s.check = { pending: false, missed: true, running: A.running, answer: { rc: A.rc, tc: A.tcs[0] ?? null, est: A.est } };
-        }
-        this.room.changed();
-        await this.sleep(T.between * 2);
-      }
       for (const s of players) this.flushStats(s);
       for (let i = 0; i < SEATS; i++) {
         const s = this.seats[i];
@@ -564,7 +524,7 @@ module.exports = ({ cards: C, strategy: S, strategies: P }, records) => {
         case 'sit': return this.sit(m, Number(msg.seat));
         case 'stand':
           if (!s) return null;
-          if (s.hands.length && !['idle', 'betting', 'settle', 'check'].includes(this.phase)) return 'You can leave your seat once this hand is over.';
+          if (s.hands.length && !['idle', 'betting', 'settle'].includes(this.phase)) return 'You can leave your seat once this hand is over.';
           this.standUp(i, `${s.name} stood up.`);
           this.room.changed();
           return null;
@@ -610,23 +570,6 @@ module.exports = ({ cards: C, strategy: S, strategies: P }, records) => {
           this.poke();
           return null;
         }
-        case 'check': {
-          if (!s || this.phase !== 'check' || !s.check?.pending) return null;
-          const A = s.checkAnswer;
-          if (!A) return null;
-          const rc = Number(msg.rc);
-          const tc = A.running ? null : Number(msg.tc);
-          if (!Number.isInteger(rc) || (tc !== null && !Number.isInteger(tc))) return A.running ? 'Enter the running count as a whole number.' : 'Enter both counts as whole numbers.';
-          const rcOk = rc === A.rc;
-          const tcOk = tc === null || A.tcs.includes(tc);
-          this.stat(s, 'checks', rcOk && tcOk);
-          s.check = { pending: false, rc, tc, rcOk, tcOk, running: A.running, answer: { rc: A.rc, tc: A.tcs[0] ?? null, est: A.est } };
-          const said = tc === null ? signed(rc) : `${signed(rc)} / ${signed(tc)}`;
-          this.note(s, `${rcOk && tcOk ? '✓' : '✗'} Count check: running ${signed(A.rc)}${A.running ? '' : `, true ${signed(A.tcs[0])} (${signed(A.rc)} ÷ ${A.est} decks)`}. You said ${said}.`, rcOk && tcOk ? 'good' : 'bad', 'check');
-          this.room.changed();
-          this.poke();
-          return null;
-        }
         default: return null;
       }
     }
@@ -641,7 +584,7 @@ module.exports = ({ cards: C, strategy: S, strategies: P }, records) => {
       const v = {
         kind: 'table',
         phase: this.phase,
-        deadlineIn: ['betting', 'insurance', 'play', 'check', 'settle', 'shuffle'].includes(this.phase) ? Math.max(0, this.deadline - Date.now()) : null,
+        deadlineIn: ['betting', 'insurance', 'play', 'settle', 'shuffle'].includes(this.phase) ? Math.max(0, this.deadline - Date.now()) : null,
         newShoe: this.phase === 'shuffle' ? this.shuffleKind : null,
         dealt: this.shoe.dealt,
         decks: C.RULES.decks,
@@ -656,14 +599,14 @@ module.exports = ({ cards: C, strategy: S, strategies: P }, records) => {
         seats: this.seats.map((s, i) => s && {
           i, id: s.id, name: s.name, guest: s.guest, stack: s.stack, bet: s.bet, out: s.out, net: s.net,
           connected: this.connected(s), insurance: s.insurance,
-          waiting: (this.phase === 'betting' && s.bet == null) || (this.phase === 'insurance' && s.hands.length && s.insurance == null) || (this.phase === 'check' && Boolean(s.check?.pending)),
+          waiting: (this.phase === 'betting' && s.bet == null) || (this.phase === 'insurance' && s.hands.length && s.insurance == null),
           hands: s.hands.map((hd) => ({ cards: hd.cards.map(plain), bet: hd.bet, total: S.handTotal(hd.cards).total, soft: S.handTotal(hd.cards).soft, result: hd.result || null })),
         }),
         you: null,
       };
       if (me) {
-        /** @type {{ seat: number, notes: Note[], stack: number, buyIns: number, stats: TableCounters, check: Check | null, strategy: string, ranked: boolean, bet?: { min: number, max: number }, insurance?: boolean, moves?: Record<Move, boolean> }} */
-        const you = { seat: mine, notes: me.notes, stack: me.stack, buyIns: me.buyIns, stats: me.stats, check: me.check, strategy: me.strat.name, ranked: Boolean(me.strat.preset) };
+        /** @type {{ seat: number, notes: Note[], stack: number, buyIns: number, stats: TableCounters, strategy: string, ranked: boolean, bet?: { min: number, max: number }, insurance?: boolean, moves?: Record<Move, boolean> }} */
+        const you = { seat: mine, notes: me.notes, stack: me.stack, buyIns: me.buyIns, stats: me.stats, strategy: me.strat.name, ranked: Boolean(me.strat.preset) };
         if (this.phase === 'betting' && me.bet == null) you.bet = { min: MIN, max: Math.min(MAX_BET, me.stack) };
         if (this.phase === 'insurance' && me.hands.length && me.insurance == null) you.insurance = true;
         if (this.phase === 'play' && this.turn?.seat === mine && me.awaiting && me.choice == null) {

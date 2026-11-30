@@ -14,7 +14,6 @@ const RUN_CAP = 600;
 export const DEFAULT_SETTINGS = {
   others: 2,
   dealSpeed: 380,
-  countCheck: 'random',
   showCount: false,
   surrender: false,
   sound: { on: true, volume: 0.6 },

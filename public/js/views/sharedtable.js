@@ -1,7 +1,7 @@
 // Shared blackjack table inside an online room, drawn like the solo table: the big felt,
 // your hand in the middle at full size, the other players beside you, your controls in
 // the dock and your private hand log in the side column. The server deals and grades.
-import { h, cardEl, trayEl, numberField, signed, money, typingInField, pct, shoePopup } from '../ui.js';
+import { h, cardEl, trayEl, signed, money, typingInField, pct, shoePopup } from '../ui.js';
 import { sfx, configure, shuffleShoe } from '../sfx.js';
 import * as online from '../online.js';
 import { activeStrategy } from '../store.js';
@@ -85,7 +85,7 @@ export function tableUI({ ctx, bar, chat, chatButton, onLeave }) {
 
   const me = () => (g.you ? g.seats[g.you.seat] : null);
   // The server only lets you stand up between hands (or while you're not in this one).
-  const canLeaveSeat = () => !me()?.hands.length || ['idle', 'betting', 'settle', 'check'].includes(g.phase);
+  const canLeaveSeat = () => !me()?.hands.length || ['idle', 'betting', 'settle'].includes(g.phase);
 
   function sounds() {
     if (g.phase === 'shuffle' && lastPhase !== 'shuffle') {
@@ -125,7 +125,6 @@ export function tableUI({ ctx, bar, chat, chatButton, onLeave }) {
         y ? stat('Table chips', `${money(y.stack)} (${money(delta, { sign: true })})`) : stat('Watching', 'Pick an empty seat'),
         stat('Plays', y ? `${pct(st.correct || 0, st.decisions || 0)} of ${st.decisions || 0}` : '—'),
         stat('Bets', y ? `${pct(st.betsCorrect || 0, st.bets || 0)} of ${st.bets || 0}` : '—'),
-        stat('Count checks', y ? `${pct(st.checksCorrect || 0, st.checks || 0)} of ${st.checks || 0}` : '—'),
         stat('Hands', y ? String(st.hands || 0) : '—')),
       h('div', { class: 'hud-btns' },
         soundBtn('btn ghost'),
@@ -185,7 +184,6 @@ export function tableUI({ ctx, bar, chat, chatButton, onLeave }) {
     if (!s.connected) return 'offline';
     if (s.waiting && g.phase === 'betting') return 'betting…';
     if (s.waiting && g.phase === 'insurance') return 'insurance?';
-    if (s.waiting && g.phase === 'check') return 'count check…';
     if (s.out) return 'sitting out';
     return '';
   }
@@ -237,7 +235,7 @@ export function tableUI({ ctx, bar, chat, chatButton, onLeave }) {
   function drawDock() {
     eventLine.textContent = g.events[g.events.length - 1] || '';
     const y = g.you;
-    const key = !y ? `watch:${g.seats.some((s) => !s)}` : `${phaseKey}:${Boolean(y.bet)}:${Boolean(y.insurance)}:${y.moves ? Object.values(y.moves).join() : ''}:${y.check ? JSON.stringify(y.check) : ''}`;
+    const key = !y ? `watch:${g.seats.some((s) => !s)}` : `${phaseKey}:${Boolean(y.bet)}:${Boolean(y.insurance)}:${y.moves ? Object.values(y.moves).join() : ''}`;
     if (key === dockKey) return;
     dockKey = key;
     if (!y) {
@@ -269,27 +267,6 @@ export function tableUI({ ctx, bar, chat, chatButton, onLeave }) {
           class: `btn act act-${k}`, disabled: !y.moves[k], onclick: () => act(k),
         }, h('span', { class: 'act-icon' }, ICON[k]), h('span', { class: 'act-label' }, label), h('kbd', {}, k)))));
     }
-    if (y.check?.pending) {
-      const rcF = numberField('Running count');
-      const tcF = y.check.running ? null : numberField('True count'); // unbalanced counts have no true count
-      controls.replaceChildren(h('form', {
-        class: 'check',
-        onsubmit: (e) => { e.preventDefault(); if (rcF.value != null && (!tcF || tcF.value != null)) online.game('check', { rc: rcF.value, tc: tcF ? tcF.value : null }); },
-      },
-      h('div', { class: 'check-title' }, 'Count check ', timeBar()),
-      h('div', { class: 'check-fields' }, rcF.el, tcF?.el, h('button', { class: 'btn primary', type: 'submit' }, 'Check'))));
-      rcF.input.focus();
-      return;
-    }
-    if (y.check && g.phase === 'check') {
-      const c = y.check;
-      return controls.replaceChildren(h('div', { class: 'st-msg' }, c.missed
-        ? h('span', { class: 'bad' }, `✗ Time ran out. Running ${signed(c.answer.rc)}${c.running ? '' : `, true ${signed(c.answer.tc)} (${signed(c.answer.rc)} ÷ ${c.answer.est})`}`)
-        : h('span', {},
-        h('span', { class: c.rcOk ? 'good' : 'bad' }, `${c.rcOk ? '✓' : '✗'} Running ${signed(c.answer.rc)}`),
-        c.running ? null : ' · ',
-        c.running ? null : h('span', { class: c.tcOk ? 'good' : 'bad' }, `${c.tcOk ? '✓' : '✗'} True ${signed(c.answer.tc)} (${signed(c.answer.rc)} ÷ ${c.answer.est})`))));
-    }
     const turn = g.turn ? g.seats[g.turn.seat] : null;
     const msg = {
       idle: 'Waiting for players…',
@@ -300,9 +277,8 @@ export function tableUI({ ctx, bar, chat, chatButton, onLeave }) {
       play: turn ? `${turn.name} is playing…` : 'Playing…',
       dealer: 'Dealer’s turn.',
       settle: 'Next hand in a moment.',
-      check: 'Waiting for the others to finish the count check…',
     }[g.phase] || '';
-    controls.replaceChildren(h('div', { class: 'st-msg muted' }, msg, ['play', 'betting', 'insurance', 'check'].includes(g.phase) ? timeBar() : null));
+    controls.replaceChildren(h('div', { class: 'st-msg muted' }, msg, ['play', 'betting', 'insurance'].includes(g.phase) ? timeBar() : null));
   }
 
   function bet(v, n) {
@@ -325,7 +301,7 @@ export function tableUI({ ctx, bar, chat, chatButton, onLeave }) {
       const m = n.text.match(/^([✓✗])\s*([\s\S]*)$/);
       if (!m) return h('div', { class: cls }, n.text);
       const ok = m[1] === '✓';
-      const tag = { play: ok ? 'Correct' : 'Wrong', bet: ok ? 'Bet OK' : 'Bet off', check: ok ? 'Count OK' : 'Count off' }[n.cat] || '';
+      const tag = { play: ok ? 'Correct' : 'Wrong', bet: ok ? 'Bet OK' : 'Bet off' }[n.cat] || '';
       return h('div', { class: cls },
         h('span', { class: 'fb-icon', 'aria-hidden': 'true' }, m[1]),
         h('span', { class: 'fb-text' }, tag ? h('b', { class: 'fb-tag' }, tag) : null, m[2]));

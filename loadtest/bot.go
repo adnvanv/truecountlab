@@ -37,9 +37,6 @@ type roomMsg struct {
 				Moves     *struct {
 					H, S, D, P bool
 				} `json:"moves"`
-				Check *struct {
-					Pending bool `json:"pending"`
-				} `json:"check"`
 			} `json:"you"`
 		} `json:"game"`
 	} `json:"room"`
@@ -53,7 +50,7 @@ type bot struct {
 	seat    int
 	code    chan string // the host bot reports its room code here
 	pending atomic.Int64 // unix nanos of the action waiting for the server's answer, or 0
-	kind    atomic.Value // "move", "bet", "insurance" or "check"
+	kind    atomic.Value // "move", "bet" or "insurance"
 	last    string       // the last prompt answered, so repeats of the same state are ignored
 }
 
@@ -181,8 +178,5 @@ func (b *bot) answer(ctx context.Context, m *roomMsg) {
 			move = "H"
 		}
 		b.act(ctx, "move", map[string]any{"a": "act", "move": move})
-	case y.Check != nil && y.Check.Pending:
-		b.last = prompt
-		b.act(ctx, "check", map[string]any{"a": "check", "rc": 0, "tc": 0})
 	}
 }
